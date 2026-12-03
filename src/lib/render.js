@@ -1,44 +1,12 @@
+import { createRequire } from 'node:module';
 import MarkdownIt from 'markdown-it';
 import sanitizeHtml from 'sanitize-html';
-import { MARKDOWN_MATH, MARKDOWN_HIGHLIGHT } from '../config.js';
 
-// Loaded only when enabled, so installs without them don't pay the startup cost.
-// The plugin is CommonJS with `exports.default`, so a dynamic import nests it one level deeper.
-const katexPlugin = MARKDOWN_MATH ? (await import('@vscode/markdown-it-katex')).default.default : null;
-const hljs = MARKDOWN_HIGHLIGHT ? (await import('highlight.js')).default : null;
-
-// html: true lets commenters use <abbr>, <kbd> etc. directly.
-// sanitize-html is the strict XSS gate — only the allowlist below passes through.
-const md = new MarkdownIt({
-    html: true,
-    linkify: true,
-    typographer: true,
-    highlight: hljs ? highlight : undefined,
-});
-
-if (katexPlugin) {
-    // MathML output renders natively in browsers, so embedding pages need no KaTeX CSS
-    // or fonts, and the sanitizer only has to admit MathML elements.
-    md.use(katexPlugin, {
-        output: 'mathml',
-        throwOnError: false,
-        trust: false,
-        // Otherwise every untrusted command (\htmlClass etc.) a commenter types logs a warning.
-        strict: 'ignore',
-        maxSize: 50,
-        maxExpand: 500,
-    });
-}
-
-// Returning '' makes markdown-it escape the block as plain code.
-function highlight(code, lang) {
-    if (!lang || !hljs.getLanguage(lang)) return '';
-    try {
-        return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
-    } catch {
-        return '';
-    }
-}
+// Math and highlighting are per-domain settings. Their libraries are loaded on first
+// use, so a server where no domain turns them on never loads them.
+const require = createRequire(import.meta.url);
+let katexPlugin;
+let hljs;
 
 const ALLOWED_TAGS = [
     'p', 'br',
@@ -71,24 +39,75 @@ const MATHML_ATTRIBUTES = [
     'voffset', 'notation', 'form',
 ];
 
-const allowedTags = [...ALLOWED_TAGS];
-const allowedAttributes = { ...ALLOWED_ATTRIBUTES };
-const allowedClasses = {};
-
-if (MARKDOWN_MATH) {
-    allowedTags.push(...MATHML_TAGS);
-    for (const tag of MATHML_TAGS) allowedAttributes[tag] = MATHML_ATTRIBUTES;
+// Returning '' makes markdown-it escape the block as plain code.
+function highlight(code, lang) {
+    if (!lang || !hljs.getLanguage(lang)) return '';
+    try {
+        return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
+    } catch {
+        return '';
+    }
 }
 
-if (MARKDOWN_HIGHLIGHT) {
-    allowedTags.push('span');
-    allowedAttributes.span = ['class'];
-    allowedAttributes.code = ['class'];
-    allowedClasses.span = ['hljs-*'];
-    allowedClasses.code = ['language-*'];
+function buildRenderer({ math, highlight: highlightCode }) {
+    if (highlightCode) hljs ??= require('highlight.js');
+
+    // html: true lets commenters use <abbr>, <kbd> etc. directly.
+    // sanitize-html is the strict XSS gate — only the allowlist below passes through.
+    const md = new MarkdownIt({
+        html: true,
+        linkify: true,
+        typographer: true,
+        highlight: highlightCode ? highlight : undefined,
+    });
+
+    const allowedTags = [...ALLOWED_TAGS];
+    const allowedAttributes = { ...ALLOWED_ATTRIBUTES };
+    const allowedClasses = {};
+
+    if (math) {
+        katexPlugin ??= require('@vscode/markdown-it-katex').default;
+        // MathML output renders natively in browsers, so embedding pages need no KaTeX CSS
+        // or fonts, and the sanitizer only has to admit MathML elements.
+        md.use(katexPlugin, {
+            output: 'mathml',
+            throwOnError: false,
+            trust: false,
+            // Otherwise every untrusted command (\htmlClass etc.) a commenter types logs a warning.
+            strict: 'ignore',
+            maxSize: 50,
+            maxExpand: 500,
+        });
+        allowedTags.push(...MATHML_TAGS);
+        for (const tag of MATHML_TAGS) allowedAttributes[tag] = MATHML_ATTRIBUTES;
+    }
+
+    if (highlightCode) {
+        allowedTags.push('span');
+        allowedAttributes.span = ['class'];
+        allowedAttributes.code = ['class'];
+        allowedClasses.span = ['hljs-*'];
+        allowedClasses.code = ['language-*'];
+    }
+
+    return { md, allowedTags, allowedAttributes, allowedClasses };
 }
 
-export function renderMarkdown(raw) {
+const renderers = new Map();
+
+function rendererFor(math, highlightCode) {
+    const key = `${math}:${highlightCode}`;
+    if (!renderers.has(key)) renderers.set(key, buildRenderer({ math, highlight: highlightCode }));
+    return renderers.get(key);
+}
+
+// A domain row's formatting settings, as options for renderMarkdown.
+export function formattingFor(domain) {
+    return { math: !!domain?.markdown_math, highlight: !!domain?.markdown_highlight };
+}
+
+export function renderMarkdown(raw, { math = false, highlight: highlightCode = false } = {}) {
+    const { md, allowedTags, allowedAttributes, allowedClasses } = rendererFor(!!math, !!highlightCode);
     const html = md.render(raw);
     return sanitizeHtml(html, {
         allowedTags,

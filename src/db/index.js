@@ -33,6 +33,8 @@ try { db.exec('ALTER TABLE domains ADD COLUMN notify_email TEXT'); } catch {}
 try { db.exec('ALTER TABLE domains ADD COLUMN notify_on_comment INTEGER DEFAULT 0'); } catch {}
 try { db.exec('ALTER TABLE domains ADD COLUMN notify_on_reply INTEGER DEFAULT 0'); } catch {}
 try { db.exec('ALTER TABLE domains ADD COLUMN allowed_origins TEXT'); } catch {}
+try { db.exec('ALTER TABLE domains ADD COLUMN markdown_math INTEGER DEFAULT 0'); } catch {}
+try { db.exec('ALTER TABLE domains ADD COLUMN markdown_highlight INTEGER DEFAULT 0'); } catch {}
 try { db.exec('ALTER TABLE comments ADD COLUMN content_raw TEXT'); } catch {}
 try { db.exec('ALTER TABLE comments ADD COLUMN edited_at INTEGER'); } catch {}
 // Backfill: existing rows get content (rendered HTML) as their raw value — not ideal

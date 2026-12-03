@@ -3,7 +3,7 @@
   <p>Self-hosted comments for static sites. One script tag. Your data, your server, no subscriptions.</p>
   <p>
     <img src="https://img.shields.io/github/actions/workflow/status/karthikeyankc/discuss/ci.yml?branch=main&label=CI" alt="CI">
-    <img src="https://img.shields.io/badge/unit_tests-198%20passing-brightgreen" alt="Unit Tests">
+    <img src="https://img.shields.io/badge/unit_tests-204%20passing-brightgreen" alt="Unit Tests">
     <img src="https://img.shields.io/badge/browser_tests-82%20passing-brightgreen" alt="Browser Tests">
     <img src="https://img.shields.io/badge/coverage-90%25-brightgreen" alt="Coverage">
     <img src="https://img.shields.io/github/license/karthikeyankc/discuss" alt="License">
@@ -637,16 +637,11 @@ If you embed without `client.css`, here is a minimal starting point. Copy it, ex
 
 ### Math and code highlighting
 
-Both are off by default. Turn them on with environment variables (see [Configuration](#configuration)):
+Both are off by default. Turn them on per domain under **Settings > General > Formatting** in the dashboard.
 
-```bash
-MARKDOWN_MATH=true       # $...$ inline, $$...$$ display
-MARKDOWN_HIGHLIGHT=true  # fenced code blocks that name a language
-```
+Both are rendered on the server when a comment is saved, like the rest of the Markdown, so they apply to comments posted or edited after you turn them on.
 
-Both are rendered on the server when a comment is saved, like the rest of the Markdown, and only render comments saved after you turn them on.
-
-**Math** is written in TeX and rendered by [KaTeX](https://katex.org/) to MathML, which current browsers display natively. The embedding page needs no KaTeX stylesheet or fonts. Math is parsed before the rest of the Markdown, so `$a_1 * b_2$` is not turned into italics. Invalid TeX shows as its source rather than an error.
+**Math** is written in TeX, `$...$` inline and `$$...$$` as a display block, and rendered by [KaTeX](https://katex.org/) to MathML, which current browsers display natively. The embedding page needs no KaTeX stylesheet or fonts. Math is parsed before the rest of the Markdown, so `$a_1 * b_2$` is not turned into italics. Invalid TeX shows as its source rather than an error.
 
 **Code highlighting** uses [highlight.js](https://highlightjs.org/). A fenced block with a known language gets `hljs-*` classes:
 
@@ -662,7 +657,9 @@ Blocks with no language, or an unknown one, stay plain. Discuss does not ship a 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11/styles/github.min.css">
 ```
 
-**Security.** Both features widen the sanitizer allowlist only as far as they need, and only while enabled. Math admits presentation MathML elements with layout attributes only: no `href`, `style`, or event handlers. KaTeX runs with `trust: false`, so `\href`, `\url`, and `\htmlClass` render as plain text. Highlighting admits `<span>` with `hljs-*` classes and nothing else.
+KaTeX and highlight.js are loaded the first time a domain uses them, so a server where no domain turns them on never loads them.
+
+**Security.** Each setting widens the sanitizer allowlist only for its own domain, and only as far as it needs. Math admits presentation MathML elements with layout attributes only: no `href`, `style`, or event handlers. KaTeX runs with `trust: false`, so `\href`, `\url`, and `\htmlClass` render as plain text. Highlighting admits `<span>` with `hljs-*` classes and nothing else.
 
 ## Configuration
 
@@ -675,8 +672,6 @@ All configuration is done via environment variables. Copy `.env.example` to `.en
 | `PORT` | `3000` | No | Port the server listens on. |
 | `HOST` | `127.0.0.1` | No | Interface the server binds to. The default is localhost-only, which is correct behind a reverse proxy. Don't set to `0.0.0.0` unless you have a specific reason to expose the port directly. |
 | `DB_PATH` | `discuss.db` in the project root | No | Path to the SQLite database. Set it to keep the database outside the code folder, for example when a deploy replaces that folder. SQLite writes its `-wal` and `-shm` files next to the database, so its folder must be writable by the server. |
-| `MARKDOWN_MATH` | `false` | No | Set to `true` to render TeX math in comments: `$...$` inline and `$$...$$` as a display block. Output is MathML, which browsers render natively, so the embedding page needs no extra CSS or fonts. See [Math and code highlighting](#math-and-code-highlighting). |
-| `MARKDOWN_HIGHLIGHT` | `false` | No | Set to `true` to syntax-highlight fenced code blocks that name a language. The embedding page supplies the colours with a highlight.js theme. See [Math and code highlighting](#math-and-code-highlighting). |
 | `APP_URL` | *(none)* | No | Public URL of your Discuss instance, e.g. `https://discuss.example.com`. Used to generate dashboard links and the logo in notification emails. |
 | `NODE_ENV` | `development` | No | Set to `production` for production deployments. |
 

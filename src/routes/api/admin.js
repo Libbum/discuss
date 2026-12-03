@@ -2,7 +2,7 @@ import express from 'express';
 import argon2 from 'argon2';
 import crypto from 'crypto';
 import { rateLimit } from 'express-rate-limit';
-import { renderMarkdown } from '../../lib/render.js';
+import { renderMarkdown, formattingFor } from '../../lib/render.js';
 import { encrypt, decrypt } from '../../lib/encrypt.js';
 import { sendTestEmail, previewEmailHtml } from '../../lib/mailer.js';
 import defaultDb from '../../db/index.js';
@@ -186,6 +186,7 @@ router.patch('/domains/:id', (req, res) => {
         allowed_origins,
         smtp_host, smtp_port, smtp_secure, smtp_user, smtp_pass, smtp_from,
         notify_email, notify_on_comment, notify_on_reply,
+        markdown_math, markdown_highlight,
     } = req.body;
     if (!domain || !site_name) {
         return res.status(400).json({ error: 'Domain and site name are required' });
@@ -217,6 +218,7 @@ router.patch('/domains/:id', (req, res) => {
                 allowed_origins = ?,
                 smtp_host = ?, smtp_port = ?, smtp_secure = ?, smtp_user = ?, smtp_pass = ?,
                 smtp_from = ?, notify_email = ?, notify_on_comment = ?, notify_on_reply = ?,
+                markdown_math = ?, markdown_highlight = ?,
                 updated_at = ?
             WHERE id = ? AND admin_id = ?
         `).run(
@@ -226,6 +228,7 @@ router.patch('/domains/:id', (req, res) => {
             encrypt(smtp_user || null), passVal,
             encrypt(smtp_from || null), encrypt(notify_email || null),
             notify_on_comment ? 1 : 0, notify_on_reply ? 1 : 0,
+            markdown_math ? 1 : 0, markdown_highlight ? 1 : 0,
             now, req.params.id, req.adminId,
         );
 
@@ -335,7 +338,11 @@ router.patch('/comments/:id', (req, res) => {
     }
 
     try {
-        const cleanHtml = renderMarkdown(content);
+        const domain = db.prepare(`
+            SELECT d.markdown_math, d.markdown_highlight FROM comments c JOIN domains d ON d.id = c.domain_id
+            WHERE c.id = ? AND d.admin_id = ?
+        `).get(req.params.id, req.adminId);
+        const cleanHtml = renderMarkdown(content, formattingFor(domain));
         const now = Date.now();
         const ts = created_at ? parseInt(created_at) : null;
         const nameVal  = name.trim();

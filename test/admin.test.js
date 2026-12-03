@@ -711,3 +711,36 @@ test('GET /comments filters by post_url', async () => {
     assert.equal(res.statusCode, 200);
     assert.ok(res._body.every(c => c.post_url === '/very-specific-url'));
 });
+
+// --- Formatting settings ---
+
+test('PATCH /domains/:id saves the formatting settings', async () => {
+    const res = await req('PATCH', `/api/admin/domains/${domainId}`, {
+        ...auth,
+        body: { domain: 'example.com', site_name: 'Test Site', markdown_math: true, markdown_highlight: false },
+    });
+    assert.equal(res.statusCode, 200);
+
+    const got = await req('GET', `/api/admin/domains/${domainId}`, auth);
+    assert.equal(got._body.markdown_math, 1);
+    assert.equal(got._body.markdown_highlight, 0);
+});
+
+test('PATCH /comments/:id renders with the domain formatting settings', async () => {
+    db.prepare('UPDATE domains SET markdown_math = 1, markdown_highlight = 0 WHERE id = ?').run(domainId);
+    const now = Date.now();
+    const id = db.prepare(
+        'INSERT INTO comments (name, email, avatar, content, content_raw, created_at, updated_at, post_url, domain_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    ).run('A', 'a@test.com', '', '<p>x</p>', 'x', now, now, 'https://example.com/p', domainId).lastInsertRowid;
+
+    const res = await req('PATCH', `/api/admin/comments/${id}`, {
+        ...auth,
+        body: { name: 'A', content: '$x^2$ and\n\n```js\nconst y = 1;\n```' },
+    });
+    assert.equal(res.statusCode, 200);
+
+    const { content } = db.prepare('SELECT content FROM comments WHERE id = ?').get(id);
+    assert.match(content, /<math/);
+    assert.doesNotMatch(content, /hljs-/);
+    db.prepare('UPDATE domains SET markdown_math = 0, markdown_highlight = 0 WHERE id = ?').run(domainId);
+});

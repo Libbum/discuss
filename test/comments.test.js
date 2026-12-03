@@ -568,3 +568,39 @@ test('PATCH returns 404 for a soft-deleted comment', async () => {
     });
     assert.equal(patch.statusCode, 404);
 });
+
+// --- Formatting settings ---
+
+test('POST renders math and highlighting when the domain turns them on', async () => {
+    db.prepare('UPDATE domains SET markdown_math = 1, markdown_highlight = 1 WHERE id = ?').run(domainId);
+    const res = await req('POST', '/api/comments', {
+        body: { ...validPost, content: '$x^2$\n\n```js\nconst y = 1;\n```' },
+    });
+    assert.equal(res.statusCode, 201);
+    const { content } = db.prepare('SELECT content FROM comments WHERE id = ?').get(res._body.id);
+    assert.match(content, /<math/);
+    assert.match(content, /<span class="hljs-keyword">const<\/span>/);
+    db.prepare('UPDATE domains SET markdown_math = 0, markdown_highlight = 0 WHERE id = ?').run(domainId);
+});
+
+test('POST leaves math and code plain when the domain has them off', async () => {
+    const res = await req('POST', '/api/comments', {
+        body: { ...validPost, content: '$x^2$\n\n```js\nconst y = 1;\n```' },
+    });
+    assert.equal(res.statusCode, 201);
+    const { content } = db.prepare('SELECT content FROM comments WHERE id = ?').get(res._body.id);
+    assert.doesNotMatch(content, /<math|hljs-/);
+});
+
+test('commenter edit renders with the domain formatting settings', async () => {
+    const created = await req('POST', '/api/comments', { body: validPost });
+    db.prepare('UPDATE domains SET markdown_math = 1 WHERE id = ?').run(domainId);
+    const res = await req('PATCH', `/api/comments/${created._body.id}`, {
+        body: { content: 'now $x^2$' },
+        headers: { 'x-edit-token': created._body.editToken },
+    });
+    db.prepare('UPDATE domains SET markdown_math = 0 WHERE id = ?').run(domainId);
+    assert.equal(res.statusCode, 200);
+    const { content } = db.prepare('SELECT content FROM comments WHERE id = ?').get(created._body.id);
+    assert.match(content, /<math/);
+});

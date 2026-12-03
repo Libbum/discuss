@@ -1,6 +1,6 @@
 import express from 'express';
 import defaultDb from '../../db/index.js';
-import { renderMarkdown } from '../../lib/render.js';
+import { renderMarkdown, formattingFor } from '../../lib/render.js';
 import { sendCommentNotification, sendReplyNotification } from '../../lib/mailer.js';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
@@ -111,7 +111,7 @@ router.post('/', (req, res) => {
     }
 
     try {
-        const cleanHtml = renderMarkdown(content);
+        const cleanHtml = renderMarkdown(content, formattingFor(domain));
 
         let isAuthor = 0;
         let finalAvatar = getGravatarUrl(email);
@@ -202,7 +202,7 @@ router.patch('/:id', (req, res) => {
     if (!token) return res.status(403).json({ error: 'Edit token required' });
     if (!content || !content.trim()) return res.status(400).json({ error: 'Content is required' });
 
-    const comment = db.prepare('SELECT id, created_at, is_deleted FROM comments WHERE id = ?').get(id);
+    const comment = db.prepare('SELECT id, created_at, is_deleted, domain_id FROM comments WHERE id = ?').get(id);
     if (!comment || comment.is_deleted) return res.status(404).json({ error: 'Comment not found' });
 
     const elapsed = Date.now() - comment.created_at;
@@ -220,7 +220,8 @@ router.patch('/:id', (req, res) => {
     }
     if (!tokensMatch) return res.status(403).json({ error: 'Invalid edit token' });
 
-    const cleanHtml = renderMarkdown(content.trim());
+    const domain = db.prepare('SELECT markdown_math, markdown_highlight FROM domains WHERE id = ?').get(comment.domain_id);
+    const cleanHtml = renderMarkdown(content.trim(), formattingFor(domain));
     const now = Date.now();
     db.prepare('UPDATE comments SET content = ?, content_raw = ?, edited_at = ?, updated_at = ? WHERE id = ?')
         .run(cleanHtml, content.trim(), now, now, id);

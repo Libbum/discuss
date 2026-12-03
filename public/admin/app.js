@@ -986,6 +986,9 @@ const app = {
             document.getElementById('settings-notify-on-reply').checked   = !!d.notify_on_reply;
             this._smtpPassSetSavedState(!!d.smtp_pass_set);
 
+            document.getElementById('settings-markdown-math').checked      = !!d.markdown_math;
+            document.getElementById('settings-markdown-highlight').checked = !!d.markdown_highlight;
+
             // Reset to General tab and reveal
             this.switchSettingsTab('general');
             document.getElementById('settings-section').classList.remove('hidden');
@@ -1128,6 +1131,8 @@ const app = {
                     notify_email:        document.getElementById('settings-notify-email').value.trim(),
                     notify_on_comment:   document.getElementById('settings-notify-on-comment').checked,
                     notify_on_reply:     document.getElementById('settings-notify-on-reply').checked,
+                    markdown_math:       document.getElementById('settings-markdown-math').checked,
+                    markdown_highlight:  document.getElementById('settings-markdown-highlight').checked,
                 }),
             });
             if (res.ok) {
@@ -1147,6 +1152,8 @@ const app = {
                     document.getElementById('settings-notify-on-comment').checked = !!d.notify_on_comment;
                     document.getElementById('settings-notify-on-reply').checked   = !!d.notify_on_reply;
                     this._smtpPassSetSavedState(!!d.smtp_pass_set);
+                    document.getElementById('settings-markdown-math').checked      = !!d.markdown_math;
+                    document.getElementById('settings-markdown-highlight').checked = !!d.markdown_highlight;
                 }
                 this.showToast('Settings saved.');
             } else {

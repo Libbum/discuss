@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS domains (
     notify_on_comment INTEGER DEFAULT 0,
     notify_on_reply INTEGER DEFAULT 0,
     allowed_origins TEXT,
+    markdown_math INTEGER DEFAULT 0,
+    markdown_highlight INTEGER DEFAULT 0,
     admin_id INTEGER NOT NULL,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
