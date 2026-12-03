@@ -105,3 +105,17 @@ test('empty string returns empty or whitespace', () => {
 test('plain text is wrapped in paragraph', () => {
     assert.match(renderMarkdown('hello world'), /<p>hello world<\/p>/);
 });
+
+// --- MARKDOWN_MATH / MARKDOWN_HIGHLIGHT off (the default) ---
+
+test('leaves $...$ as text when math is off', () => {
+    const out = renderMarkdown('$x^2$');
+    assert.doesNotMatch(out, /<math/);
+    assert.match(out, /\$x\^2\$/);
+});
+
+test('does not highlight fenced code when highlighting is off', () => {
+    const out = renderMarkdown('```js\nconst x = 1;\n```');
+    assert.doesNotMatch(out, /hljs-|<span/);
+    assert.match(out, /<pre><code>const x = 1;/);
+});

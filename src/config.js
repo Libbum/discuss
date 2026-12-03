@@ -8,3 +8,5 @@ export const PORT = parseInt(process.env.PORT, 10) || 3000;
 export const HOST = process.env.HOST || '127.0.0.1';
 export const NODE_ENV = process.env.NODE_ENV || 'development';
 export const APP_URL = process.env.APP_URL || null;
+export const MARKDOWN_MATH = process.env.MARKDOWN_MATH === 'true';
+export const MARKDOWN_HIGHLIGHT = process.env.MARKDOWN_HIGHLIGHT === 'true';

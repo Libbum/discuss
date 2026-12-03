@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- **`MARKDOWN_MATH` environment variable**: renders TeX math in comments, `$...$` inline and `$$...$$` as a display block. KaTeX renders it to MathML, which browsers display natively, so the embedding page needs no extra CSS or fonts. Math is parsed before the rest of the Markdown, so subscripts and `*` inside it are not turned into italics. Off by default.
+- **`MARKDOWN_HIGHLIGHT` environment variable**: syntax-highlights fenced code blocks that name a language, using highlight.js. The embedding page supplies the colours with a highlight.js theme. Off by default.
+- **Dependencies**: `@vscode/markdown-it-katex`, `katex`, and `highlight.js`, each loaded only when its variable is set. An `overrides` entry points the plugin at the top-level `katex` (0.19), as the plugin itself still asks for 0.16, which `npm audit` flags.
+
 ## [0.5.9] - 2026-11-01
 
 ### Added
